@@ -1,10 +1,9 @@
 # WinGet preparation
 
-The current candidate is **aesgalexis.MouseWithOutBorders 0.1.24**, built from the
-[published 0.1.24 release](https://github.com/aesgalexis/mouse-without-borders/releases/tag/v0.1.24).
-The initial 0.1.18 submission is still open for community review in
-[WinGet PR #471495](https://github.com/microsoft/winget-pkgs/pull/471495).
-The package is awaiting inclusion in the public catalog.
+The current candidate is **aesgalexis.MouseWithOutBorders 0.1.25**, built from the
+[published 0.1.25 release](https://github.com/aesgalexis/mouse-without-borders/releases/tag/v0.1.25).
+[WinGet PR #471495](https://github.com/microsoft/winget-pkgs/pull/471495) now carries
+this candidate for community review. The package is awaiting inclusion in the public catalog.
 
 ## Package identity
 
@@ -37,7 +36,7 @@ existing explicit private-LAN action described in [INSTALLATION.md](INSTALLATION
 Run from the repository root in Windows PowerShell 5.1 or PowerShell 7:
 
 ```powershell
-./scripts/New-WinGetManifest.ps1 -Version 0.1.24
+./scripts/New-WinGetManifest.ps1 -Version 0.1.25
 ```
 
 The generator reads the exact public release, downloads its Setup.exe and
@@ -49,7 +48,7 @@ Do not calculate a submission hash from a local rebuild: a build of the same
 source can have different bytes from the published download.
 
 The checked-in candidate is under
-`packaging/winget/manifests/a/aesgalexis/MouseWithOutBorders/0.1.24`.
+`packaging/winget/manifests/a/aesgalexis/MouseWithOutBorders/0.1.25`.
 To regenerate the checked-in location, pass
 `-OutputRoot ./packaging/winget/manifests`; the default is
 `dist/winget/manifests`. Each generation replaces this default output; use an
@@ -57,7 +56,7 @@ explicit `-OutputRoot` when preparing manifests that must be kept separately.
 The published Setup.exe hash is:
 
 ```text
-8ef00ccfb9a325a39a25cad6a796aa5615b50bf7b2238ec4b02c9735e518af5a
+633de0b7f2c62b69f7ccc3bfda602175dc042618eae5de2b409b8bd34c809627
 ```
 
 Release URLs must remain version-specific. Both main and tag publication now
@@ -68,10 +67,11 @@ manifests after publication.
 
 ## Validate before submission
 
-The submitted 0.1.18 manifests passed `winget validate` with WinGet
-**1.29.380** on **2026-11-05**. Published installer bytes were downloaded and
-verified against both SHA256SUMS.txt and the GitHub asset digest. This does not
-replace the installation checks below. See the [review record](REVIEW-2026-11-05.md).
+The 0.1.25 manifests passed `winget validate` with WinGet **1.29.380** on
+**2026-12-07**. The published installer matches both SHA256SUMS.txt and the GitHub
+asset digest. The [Windows release workflow](https://github.com/aesgalexis/mouse-without-borders/actions/runs/47873186852)
+passed native installer, upgrade and uninstall tests. See the [review record](REVIEW-2026-11-05.md)
+for the original 0.1.18 submission.
 
 1. Confirm the manifest's `LicenseUrl` resolves to the MIT license and that the
    published installer and portable archive bundle it.
@@ -87,7 +87,7 @@ replace the installation checks below. See the [review record](REVIEW-2026-11-05
    ```powershell
    winget install --manifest <version-folder> --silent --disable-interactivity
    winget show --manifest <version-folder>
-   winget list --name "Mouse, with out borders 0.1.24" --exact
+   winget list --name "Mouse, with out borders 0.1.25" --exact
    winget uninstall --manifest <version-folder> --silent --disable-interactivity
    ```
 

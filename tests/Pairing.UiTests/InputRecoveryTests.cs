@@ -113,12 +113,13 @@ internal static class InputRecoveryTests
         Button toggle = window.Controls.Find("ToggleConnection", true).OfType<Button>().Single();
         // Invoke the action directly because this test window is never shown.
         typeof(MainWindow).GetMethod("Toggle", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(window, null);
-        Assert(toggle.Text == "Stop listening", "Emergency fixture did not start listening.");
+        Assert(toggle.Text == "Pause sharing", "Emergency fixture did not start listening.");
         Message stop = Message.Create(window.Handle, 0x0312, (IntPtr)MainWindow.EmergencyHotkeyId, IntPtr.Zero);
         object[] arguments = [stop];
         typeof(MainWindow).GetMethod("WndProc", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(window, arguments);
         Label status = window.Controls.Find("ConnectionStatus", true).OfType<Label>().Single();
-        Assert(status.Text.Contains("Ctrl+Alt+F12") && toggle.Text == "Start receiving",
+        Assert(status.Text.Contains("Ctrl+Alt+F12") && toggle.Text == "Resume sharing" &&
+            window.Controls.Find("ConnectionSummary", true).OfType<Label>().Single().Text == "Paused",
             "Emergency shortcut did not stop listening independently of the input thread.");
     }
 

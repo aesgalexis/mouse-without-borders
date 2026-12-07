@@ -67,7 +67,12 @@ internal sealed class MainWindow : Form
     private readonly Label _edgeLabel = new() { Left = 28, Top = 284, Width = 480, Text = "SCREEN EDGE" };
     private readonly ComboBox _edge = new DarkComboBox() { Name = "ScreenEdge", Left = 28, Top = 311, Width = 480, DropDownStyle = ComboBoxStyle.DropDownList };
 
-    private readonly Button _toggle = new DarkButton() { Name = "ToggleConnection", Left = 28, Top = 365, Width = 480, Height = 48 };
+    private readonly Label _connectionSummary = new()
+    {
+        Name = "ConnectionSummary", Left = 28, Top = 365, Width = 280, Height = 48,
+        TextAlign = ContentAlignment.MiddleLeft
+    };
+    private readonly Button _toggle = new DarkButton() { Name = "ToggleConnection", Left = 320, Top = 365, Width = 188, Height = 48 };
     private readonly CheckBox _autoConnect = new DarkCheckBox() { Name = "AutoConnect", Left = 28, Top = 426, Width = 480, Height = 25, Text = "Connect automatically" };
     private readonly CheckBox _startup = new DarkCheckBox() { Name = "StartWithWindows", Left = 28, Top = 460, Width = 480, Height = 25, Text = "Start with Windows" };
     private readonly CheckBox _minimizeTray = new DarkCheckBox() { Name = "MinimizeToTray", Left = 28, Top = 494, Width = 480, Height = 25, Text = "Close to notification area" };
@@ -97,8 +102,9 @@ internal sealed class MainWindow : Form
 
     private readonly NotifyIcon _tray;
     private readonly TrayIconVisibility _trayVisibility;
-    private readonly ToolStripMenuItem _trayConnect = new("Connect") { Name = "TrayConnect" };
-    private readonly ToolStripMenuItem _trayDisconnect = new("Disconnect") { Name = "TrayDisconnect" };
+    private readonly ToolStripMenuItem _trayStatus = new() { Name = "TrayConnectionStatus", Enabled = false };
+    private readonly ToolStripMenuItem _trayConnect = new() { Name = "TrayConnect" };
+    private readonly ToolStripMenuItem _trayDisconnect = new("Pause sharing") { Name = "TrayDisconnect" };
     private readonly ToolStripMenuItem _trayCancel = new() { Name = "TrayCancelConnection" };
     private readonly ToolStripMenuItem _keepTrayVisible = new("Always show tray icon")
     {
@@ -120,14 +126,14 @@ internal sealed class MainWindow : Form
     private bool _exitRequested;
     private bool _editingKeys;
 
-    private enum ConnectionState { Idle, Listening, Connecting, Preparing, Reconnecting, Connected }
+    private enum ConnectionState { Idle, Paused, Listening, Connecting, Preparing, Reconnecting, Connected }
     private ConnectionState _connectionState;
 
     private bool IsReceiver => _receiverRole.Checked;
     private bool ExitRight => _edge.SelectedIndex != 1;
     private string IdleStatus => IsReceiver
-        ? "Not receiving. Select Start receiving to allow the other PC to connect."
-        : "Not connected.";
+        ? "Not connected. MWB is not accepting connections. Select Resume sharing to try again."
+        : "Not connected. Enter the other PC's address and pairing code to connect.";
 
     internal MainWindow(bool launchedAtStartup = false, bool resumeSharing = false)
         : this(SettingsStore.Load(), SettingsStore.Save, launchedAtStartup, resumeSharing: resumeSharing,
@@ -183,7 +189,7 @@ internal sealed class MainWindow : Form
             _brand, title, _controllerRole, _receiverRole,
             _receiverIp, _receiverKeyLabel, _receiverKey, _copy, _enterCode,
             _hostLabel, _host, _hostKeyLabel, _hostKey, _edgeLabel, _edge,
-            _toggle, _autoConnect, _startup, _minimizeTray, _shareClipboard, _status, _logLink,
+            _connectionSummary, _toggle, _autoConnect, _startup, _minimizeTray, _shareClipboard, _status, _logLink,
             _update, _updateStatus, _keys, _keyStatus, _elevate, _privilegeStatus
         ]);
         foreach (Control control in new Control[] { _status, _logLink, _update, _updateStatus, _keys, _keyStatus, _elevate, _privilegeStatus })
@@ -194,12 +200,13 @@ internal sealed class MainWindow : Form
         foreach (Label label in Controls.OfType<Label>())
         {
             label.BackColor = Background;
-            if (label != title && label != _receiverIp && label != _status)
+            if (label != title && label != _receiverIp && label != _status && label != _connectionSummary)
             {
                 label.ForeColor = Muted;
                 label.Font = new Font("Segoe UI Semibold", 9, FontStyle.Bold);
             }
         }
+        _connectionSummary.Font = new Font("Segoe UI Semibold", 16, FontStyle.Bold);
 
         foreach (TextBox text in Controls.OfType<TextBox>())
         {
@@ -282,9 +289,11 @@ internal sealed class MainWindow : Form
             Font = new Font("Segoe UI", 10)
         };
         trayMenu.Items.Add("Open", null, (_, _) => ShowWindow());
+        trayMenu.Items.Add(_trayStatus);
+        trayMenu.Items.Add(new ToolStripSeparator());
         _trayConnect.Click += (_, _) => ConnectFromTray();
-        _trayDisconnect.Click += (_, _) => Stop();
-        _trayCancel.Click += (_, _) => Stop();
+        _trayDisconnect.Click += (_, _) => Stop(paused: true);
+        _trayCancel.Click += (_, _) => Stop(paused: true);
         trayMenu.Items.AddRange([_trayConnect, _trayDisconnect, _trayCancel]);
         trayMenu.Items.Add("Remap keys...", null, (_, _) => EditKeyMappings());
         _trayUpdate.Click += async (_, _) =>
@@ -331,7 +340,7 @@ internal sealed class MainWindow : Form
         {
             if (!_initializing && _controllerRole.Checked)
             {
-                ShowMode();
+                Stop();
                 if (SavePreferences()) SetStatus(IdleStatus);
             }
         };
@@ -339,8 +348,8 @@ internal sealed class MainWindow : Form
         {
             if (!_initializing && _receiverRole.Checked)
             {
-                ShowMode();
-                if (SavePreferences()) SetStatus(IdleStatus);
+                Stop();
+                if (SavePreferences()) Toggle();
             }
         };
         _enterCode.Click += (_, _) =>
@@ -476,7 +485,7 @@ internal sealed class MainWindow : Form
             ApplyKeyMappings();
             ApplyClipboardSharing();
             if (_launchedAtStartup) Hide();
-            if ((_autoConnect.Checked || _resumeSharing) && _runCts is null && HasConnectionDetails()) Toggle();
+            if ((IsReceiver || _autoConnect.Checked || _resumeSharing) && _runCts is null && HasConnectionDetails()) Toggle();
         }));
     }
 
@@ -596,12 +605,20 @@ internal sealed class MainWindow : Form
         _hostKey.Visible = !receiver;
         _edgeLabel.Visible = !receiver;
         _edge.Visible = !receiver;
-        _autoConnect.Text = receiver ? "Receive automatically when MWB opens" : "Connect and reconnect automatically";
+        _autoConnect.Visible = !receiver;
+        _autoConnect.Text = "Connect and reconnect automatically";
+        // Close the unused preference row in receiver mode, retaining scaled spacing.
+        int preferenceTop = _autoConnect.Top + (receiver ? 0 : _minimizeTray.Top - _startup.Top);
+        int offset = preferenceTop - _startup.Top;
+        foreach (Control control in new Control[] { _startup, _minimizeTray, _shareClipboard, _status,
+            _logLink, _update, _updateStatus, _keys, _keyStatus, _elevate, _privilegeStatus })
+            control.Top += offset;
         _toggle.Text = _connectionState switch
         {
-            ConnectionState.Idle => receiver ? "Start receiving" : "Connect mouse",
-            ConnectionState.Connected => "Disconnect",
-            _ => receiver ? "Stop listening" : "Cancel connection"
+            ConnectionState.Idle => receiver ? "Resume sharing" : "Connect mouse",
+            ConnectionState.Paused => "Resume sharing",
+            ConnectionState.Connected => "Pause sharing",
+            _ => receiver ? "Pause sharing" : "Cancel connection"
         };
     }
 
@@ -657,21 +674,34 @@ internal sealed class MainWindow : Form
         if (_shuttingDown) return;
         _connectionState = state;
         bool connected = state == ConnectionState.Connected;
+        _connectionSummary.Text = state switch
+        {
+            ConnectionState.Paused => "Paused",
+            ConnectionState.Connecting => "Connecting...",
+            ConnectionState.Preparing => "Preparing...",
+            ConnectionState.Reconnecting => "Reconnecting...",
+            ConnectionState.Connected => "Connected",
+            _ => "Disconnected"
+        };
+        _connectionSummary.ForeColor = connected ? Accent : Muted;
         _tray.Icon = connected ? _trayIcon : _disconnectedTrayIcon;
         string description = state switch
         {
-            ConnectionState.Listening => "Waiting for other PC",
+            ConnectionState.Paused => "Paused",
+            ConnectionState.Listening => "Disconnected — Waiting for other PC",
             ConnectionState.Connecting => "Connecting",
             ConnectionState.Preparing => "Preparing mouse sharing",
             ConnectionState.Reconnecting => "Reconnecting",
             ConnectionState.Connected => "Connected",
             _ => "Disconnected"
         };
+        _trayStatus.Text = description;
         _tray.Text = "Mouse, with out borders — " + description;
-        _trayConnect.Enabled = state == ConnectionState.Idle;
-        _trayDisconnect.Enabled = connected;
-        _trayCancel.Text = IsReceiver ? "Stop listening" : "Cancel connection";
-        _trayCancel.Available = state is not (ConnectionState.Idle or ConnectionState.Connected);
+        _trayConnect.Enabled = _trayConnect.Available = state is ConnectionState.Idle or ConnectionState.Paused;
+        _trayConnect.Text = state == ConnectionState.Paused || IsReceiver ? "Resume sharing" : "Connect mouse";
+        _trayDisconnect.Enabled = _trayDisconnect.Available = connected;
+        _trayCancel.Text = IsReceiver ? "Pause sharing" : "Cancel connection";
+        _trayCancel.Available = state is not (ConnectionState.Idle or ConnectionState.Paused or ConnectionState.Connected);
         ShowMode();
         if (message is not null) SetStatus(message);
     }
@@ -709,7 +739,7 @@ internal sealed class MainWindow : Form
 
     private void Toggle()
     {
-        if (_runCts is not null) { Stop(); return; }
+        if (_runCts is not null) { Stop(paused: true); return; }
         try
         {
             SavePreferences();
@@ -720,7 +750,7 @@ internal sealed class MainWindow : Form
                 _listener = _listenerFactory();
                 _listener.Start();
                 _runCts = lifetime;
-                SetConnectionState(ConnectionState.Listening, "Waiting for the other PC. Open MWB there and connect using this PC's code.");
+                SetConnectionState(ConnectionState.Listening, "Disconnected — Waiting for the other PC. Open MWB there and connect using this PC's code.");
                 _controllerRole.Enabled = false;
                 _receiverRole.Enabled = false;
                 ShowMode();
@@ -753,7 +783,7 @@ internal sealed class MainWindow : Form
         while (!lifetime.IsCancellationRequested)
         {
             MousePeer? activePeer = null;
-            string disconnectedStatus = "Connection lost. Open MWB on the other PC and select Start receiving.";
+            string disconnectedStatus = "Connection lost. Open MWB on the other PC to reconnect.";
             try
             {
                 activePeer = await MousePeer.ConnectAsync(host, key, lifetime.Token).ConfigureAwait(false);
@@ -774,7 +804,7 @@ internal sealed class MainWindow : Form
                     Win32Exception and not SocketException => "Mouse input failed: " + ex.Message,
                     NotSupportedException or UnauthorizedAccessException => "Could not connect: " + ex.Message,
                     TimeoutException when activePeer is not null => ex.Message,
-                    _ => "Other PC unavailable. Open MWB there and select Start receiving."
+                    _ => "Other PC unavailable. Open MWB there to reconnect."
                 };
                 if (!_settings.AutoConnect || ex is NotSupportedException or UnauthorizedAccessException)
                 {
@@ -828,7 +858,7 @@ internal sealed class MainWindow : Form
                     Ui(() =>
                     {
                         if (_runCts == lifetime)
-                            SetConnectionState(ConnectionState.Listening, "Pairing failed. Check the code on both PCs. Waiting for a valid connection.");
+                            SetConnectionState(ConnectionState.Listening, "Disconnected — Pairing failed. Check the code on both PCs. Waiting for a valid connection.");
                     });
                     continue;
                 }
@@ -840,7 +870,7 @@ internal sealed class MainWindow : Form
                         if (lifetime.IsCancellationRequested || _runCts != lifetime) break;
                         _peer = peer;
                     }
-                    string disconnectedStatus = "Connection lost. Waiting for the other PC. Open MWB there to reconnect.";
+                    string disconnectedStatus = "Disconnected — Connection lost. Waiting for the other PC to reconnect.";
                     try
                     {
                         await RunSharingAsync(peer, initiator: false, lifetime).ConfigureAwait(false);
@@ -981,8 +1011,8 @@ internal sealed class MainWindow : Form
         }
         if (message.Msg == 0x0312 && message.WParam == (IntPtr)EmergencyHotkeyId)
         {
-            Stop();
-            SetStatus("Sharing stopped by Ctrl+Alt+F12. Local mouse and trackpad restored.");
+            Stop(paused: true);
+            SetStatus("Sharing paused by Ctrl+Alt+F12. Local mouse and trackpad restored. Select Resume sharing when ready.");
             return;
         }
         if (InstallerExitMessage != 0 && (uint)message.Msg == InstallerExitMessage)
@@ -1000,7 +1030,7 @@ internal sealed class MainWindow : Form
         base.OnHandleDestroyed(e);
     }
 
-    private void Stop()
+    private void Stop(bool paused = false)
     {
         _runCts?.Cancel();
         _runCts = null;
@@ -1010,7 +1040,8 @@ internal sealed class MainWindow : Form
         if (_peer is { } peer) _clipboard?.Detach(peer);
         _peer?.Dispose();
         _peer = null;
-        SetConnectionState(ConnectionState.Idle, IdleStatus);
+        SetConnectionState(paused ? ConnectionState.Paused : ConnectionState.Idle,
+            paused ? "Sharing paused. Local mouse and trackpad restored. Select Resume sharing when ready." : IdleStatus);
         _controllerRole.Enabled = true;
         _receiverRole.Enabled = true;
         _host.Enabled = true;

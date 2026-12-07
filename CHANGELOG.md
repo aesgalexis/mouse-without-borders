@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.25 — Automatic receiving and clear connection status
+
+- Start receiving automatically when MWB opens or switches to **Allow connection**. Keep the saved automatic connection preference for controller attempts only.
+- Show **Disconnected** prominently while waiting for another PC. Keep connection state separate from diagnostic and mouse ownership messages, and reserve **Connected** and the blue tray icon for confirmed mouse sharing.
+- Replace receiver start/stop controls with **Pause sharing** / **Resume sharing**. Keep an explicit pause when reopening the window, including after Ctrl+Alt+F12. Show status and only the relevant sharing action in the tray menu.
+- Bundle the .NET 10.0.15 security update in the Windows installer and portable download.
+
 ## 0.1.24 — Recover from GitHub download errors
 
 - Retry release asset downloads through GitHub's API when the direct URL fails with an HTTP 5xx or a network error. The updater verifies the installer size and SHA-256 before launching Setup.

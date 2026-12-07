@@ -1,0 +1,25 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.28.0.schema.json
+PackageIdentifier: aesgalexis.MouseWithOutBorders
+PackageVersion: 0.1.24
+InstallerType: inno
+Scope: user
+InstallModes:
+- interactive
+- silent
+- silentWithProgress
+InstallerSwitches:
+  Silent: /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-
+  SilentWithProgress: /SILENT /SUPPRESSMSGBOXES /NORESTART /SP-
+UpgradeBehavior: install
+ProductCode: '{BAA10551-2B65-4E83-B102-1F184AE6C673}_is1'
+AppsAndFeaturesEntries:
+- DisplayName: Mouse, with out borders 0.1.24
+  DisplayVersion: 0.1.24
+  Publisher: Mouse, with out borders
+  ProductCode: '{BAA10551-2B65-4E83-B102-1F184AE6C673}_is1'
+Installers:
+- Architecture: x64
+  InstallerUrl: https://github.com/aesgalexis/mouse-without-borders/releases/download/v0.1.24/MouseWithOutBorders-0.1.24-Setup.exe
+  InstallerSha256: 8ef00ccfb9a325a39a25cad6a796aa5615b50bf7b2238ec4b02c9735e518af5a
+ManifestType: installer
+ManifestVersion: 1.28.0

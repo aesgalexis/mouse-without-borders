@@ -105,7 +105,6 @@ internal static class ClipboardUiTests
         using MainWindow window = new(settings, _ => { }, clipboardFactory: _ => service,
             listenerFactory: () => new TcpListener(IPAddress.Loopback, MousePeer.Port));
         Show(window);
-        Find<Button>(window, "ToggleConnection").PerformClick();
         using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(10));
         Task<MousePeer> connecting = Task.Run(() => MousePeer.ConnectAsync(
             "127.0.0.1", MousePeer.ParseKey(settings.PairingKey), timeout.Token));
@@ -124,7 +123,7 @@ internal static class ClipboardUiTests
 
         peer.Dispose();
         PumpUntil(() => service.AttachedPeer is null && service.DetachCount > 0 &&
-            Find<Button>(window, "ToggleConnection").Text == "Stop listening");
+            Find<Button>(window, "ToggleConnection").Text == "Pause sharing");
         Assert(service.Enabled && !service.Disposed && settings.ShareClipboard,
             "Peer loss must detach clipboard transport while retaining the saved opt-in for reconnect.");
         window.Close();

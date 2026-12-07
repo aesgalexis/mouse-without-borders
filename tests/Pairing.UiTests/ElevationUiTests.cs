@@ -27,7 +27,6 @@ internal static class ElevationUiTests
             Label privilege = Find<Label>(window, "PrivilegeStatus");
             Assert(restart.Enabled && privilege.Text.Contains("elevated apps"),
                 "Standard mode must explain the restriction and offer an explicit restart.");
-            Find<Button>(window, "ToggleConnection").PerformClick();
             restart.PerformClick();
             Assert(launches == 1 && !window.IsDisposed && privilege.Text.Contains("cancelled") &&
                 !Find<RadioButton>(window, "ReceiverRole").Enabled,

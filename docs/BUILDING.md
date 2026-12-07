@@ -1,6 +1,6 @@
 # Build outputs and automatic cleanup
 
-On Windows with .NET 10 SDK and Inno Setup 6:
+On Windows with the latest .NET 10 SDK patch and Inno Setup 7 or 6:
 
 ```powershell
 ./scripts/test.ps1
@@ -10,7 +10,8 @@ On Windows with .NET 10 SDK and Inno Setup 6:
 `build.ps1` accepts `-Version 0.1.19` (defaults to the project version) and
 `-InnoCompiler C:/path/to/ISCC.exe`. It also finds a single local compiler at
 `.tools/inno/ISCC.exe`. It never downloads a new tool copy for each build.
-GitHub Actions uses this same packaging entry point.
+GitHub Actions uses this same packaging entry point with a checksum-verified,
+portable Inno Setup 7.1.1 compiler.
 
 ## Directory ownership
 

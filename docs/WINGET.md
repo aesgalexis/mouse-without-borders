@@ -1,12 +1,10 @@
 # WinGet preparation
 
-The **aesgalexis.MouseWithOutBorders 0.1.18** package was submitted on 2026-11-05:
+The current candidate is **aesgalexis.MouseWithOutBorders 0.1.24**, built from the
+[published 0.1.24 release](https://github.com/aesgalexis/mouse-without-borders/releases/tag/v0.1.24).
+The initial 0.1.18 submission is still open for community review in
 [WinGet PR #471495](https://github.com/microsoft/winget-pkgs/pull/471495).
-The request is open for community review; catalog availability is pending acceptance.
-
-The [public 0.1.18 release](https://github.com/aesgalexis/mouse-without-borders/releases/tag/v0.1.18)
-uses .NET 10 LTS without changing application logic and includes the MIT license
-in installer and portable downloads. Existing versioned downloads are preserved.
+The package is awaiting inclusion in the public catalog.
 
 ## Package identity
 
@@ -39,17 +37,19 @@ existing explicit private-LAN action described in [INSTALLATION.md](INSTALLATION
 Run from the repository root in Windows PowerShell 5.1 or PowerShell 7:
 
 ```powershell
-./scripts/New-WinGetManifest.ps1 -Version 0.1.18
+./scripts/New-WinGetManifest.ps1 -Version 0.1.24
 ```
 
 The generator reads the exact public release, downloads its Setup.exe and
 SHA256SUMS.txt, and verifies the installer before producing three YAML files.
+If the direct release download fails, it retries through the GitHub asset API.
+The manifest keeps the version-specific public installer URL used by WinGet.
 It does not run the installer, change WinGet settings or submit a pull request.
 Do not calculate a submission hash from a local rebuild: a build of the same
 source can have different bytes from the published download.
 
 The checked-in candidate is under
-`packaging/winget/manifests/a/aesgalexis/MouseWithOutBorders/0.1.18`.
+`packaging/winget/manifests/a/aesgalexis/MouseWithOutBorders/0.1.24`.
 To regenerate the checked-in location, pass
 `-OutputRoot ./packaging/winget/manifests`; the default is
 `dist/winget/manifests`. Each generation replaces this default output; use an
@@ -57,15 +57,14 @@ explicit `-OutputRoot` when preparing manifests that must be kept separately.
 The published Setup.exe hash is:
 
 ```text
-4c60c4a44edf520bf40db448c39e459597eac79764d9d457d1985a467e4dc3a9
+8ef00ccfb9a325a39a25cad6a796aa5615b50bf7b2238ec4b02c9735e518af5a
 ```
 
 Release URLs must remain version-specific. Both main and tag publication now
 use `gh release create` and skip existing releases. Never delete and recreate an
 existing release or replace its assets to ship these packaging changes. Use a
 new application version for the next release, and regenerate that version's
-manifests after publication. The public 0.1.18 release is currently marked as a
-preview; changing that status is a separate release decision.
+manifests after publication.
 
 ## Validate before submission
 
@@ -74,8 +73,8 @@ The submitted 0.1.18 manifests passed `winget validate` with WinGet
 verified against both SHA256SUMS.txt and the GitHub asset digest. This does not
 replace the installation checks below. See the [review record](REVIEW-2026-11-05.md).
 
-1. Publish the repository changes so the manifest's `LicenseUrl` resolves to the
-   MIT license. Use a new release version with the license bundled for subsequent updates.
+1. Confirm the manifest's `LicenseUrl` resolves to the MIT license and that the
+   published installer and portable archive bundle it.
 2. Run the full Windows workflow for the final release. It includes installer
    checks in a disposable account; do not run installer tests against your daily
    account or a working MWB installation.
@@ -88,7 +87,7 @@ replace the installation checks below. See the [review record](REVIEW-2026-11-05
    ```powershell
    winget install --manifest <version-folder> --silent --disable-interactivity
    winget show --manifest <version-folder>
-   winget list --name "Mouse, with out borders 0.1.18" --exact
+   winget list --name "Mouse, with out borders 0.1.24" --exact
    winget uninstall --manifest <version-folder> --silent --disable-interactivity
    ```
 
@@ -116,10 +115,9 @@ improvement to plan, and should not be described as completed.
 
 ## Runtime support
 
-Version **0.1.18** targets **.NET 10 LTS**, replacing .NET 8 before its support
-ends on 2026-11-10. Release packages include their own runtime; users do not need
-to install .NET separately. New runtime patches require new MWB releases because
-updating .NET on a user's PC does not update an existing self-contained download.
+Since **0.1.18**, MWB targets **.NET 10 LTS**. Release packages include the runtime
+so users can run MWB directly. Shipping a newer bundled runtime requires a new
+MWB release.
 The migration preserves application logic and uses the regression suites,
 real Windows clipboard-format checks and disposable native installer checks.
 Those checks do not replace physical two-PC acceptance.

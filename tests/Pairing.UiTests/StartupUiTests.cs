@@ -11,6 +11,7 @@ internal static class StartupUiTests
         TestDefaultsAndPreferences();
         TestStartupFailures();
         TestAutomaticListener();
+        TestReceiverPauseAndFailure();
         TestIncompletePairing();
         TestDelayedReceiver();
         TestRejectedIdentity();
@@ -28,7 +29,7 @@ internal static class StartupUiTests
 
         string? saved = null;
         List<bool> changes = [];
-        using (MainWindow window = Window(new AppSettings { AutoConnect = false, MinimizeToTray = false },
+        using (MainWindow window = Window(new AppSettings { Role = "Controller", AutoConnect = false, MinimizeToTray = false },
             settings => saved = JsonSerializer.Serialize(settings), changes.Add))
         {
             Assert(changes.SequenceEqual(new[] { true }) && Find<CheckBox>(window, "StartWithWindows").Checked,
@@ -50,7 +51,7 @@ internal static class StartupUiTests
 
     private static void TestStartupFailures()
     {
-        AppSettings settings = new() { AutoConnect = false, MinimizeToTray = false };
+        AppSettings settings = new() { Role = "Controller", AutoConnect = false, MinimizeToTray = false };
         using MainWindow window = Window(settings, _ => { }, _ => throw new IOException("Startup unavailable"));
         CheckBox startup = Find<CheckBox>(window, "StartWithWindows");
         Assert(!startup.Checked && Find<Label>(window, "ConnectionStatus").Text.Contains("Startup unavailable"),
@@ -61,7 +62,7 @@ internal static class StartupUiTests
         window.Close();
 
         int calls = 0, saves = 0;
-        using MainWindow enabled = Window(new AppSettings { AutoConnect = false, MinimizeToTray = false },
+        using MainWindow enabled = Window(new AppSettings { Role = "Controller", AutoConnect = false, MinimizeToTray = false },
             _ => saves++, _ => { if (++calls > 1) throw new IOException("Cannot remove entry"); });
         Find<CheckBox>(enabled, "StartWithWindows").Checked = false;
         Assert(Find<CheckBox>(enabled, "StartWithWindows").Checked && saves == 0,
@@ -71,11 +72,52 @@ internal static class StartupUiTests
 
     private static void TestAutomaticListener()
     {
-        using MainWindow window = Window(new AppSettings { MinimizeToTray = false }, _ => { }, _ => { }, autostart: true);
-        Assert(!window.Visible && !Find<RadioButton>(window, "ReceiverRole").Enabled &&
-            Find<Label>(window, "ConnectionStatus").Text.Contains("Waiting"),
-            "Windows startup must hide the app and listen automatically in the saved receiver role.");
-        window.Close();
+        foreach (bool autoConnect in new[] { false, true })
+        {
+            using MainWindow window = Window(new AppSettings { AutoConnect = autoConnect, MinimizeToTray = false },
+                _ => { }, _ => { }, autostart: true);
+            Assert(!window.Visible && !Find<RadioButton>(window, "ReceiverRole").Enabled &&
+                Find<Label>(window, "ConnectionSummary").Text == "Disconnected" &&
+                Find<Label>(window, "ConnectionStatus").Text.Contains("Waiting") &&
+                !Find<CheckBox>(window, "AutoConnect").Visible &&
+                Find<Button>(window, "ToggleConnection").Text == "Pause sharing",
+                "Receiver startup must listen regardless of the controller retry preference and report no connected PC.");
+            window.Close();
+        }
+    }
+
+    private static void TestReceiverPauseAndFailure()
+    {
+        using (MainWindow window = Window(new AppSettings { AutoConnect = false, MinimizeToTray = true }, _ => { }, _ => { }))
+        {
+            Button toggle = Find<Button>(window, "ToggleConnection");
+            toggle.PerformClick();
+            Assert(toggle.Text == "Resume sharing" && Find<Label>(window, "ConnectionSummary").Text == "Paused",
+                "Pausing an automatic receiver must release its listener and explain how to resume.");
+            window.Close();
+            window.Show();
+            Application.DoEvents();
+            Assert(toggle.Text == "Resume sharing" && Find<RadioButton>(window, "ReceiverRole").Enabled,
+                "Reopening a paused window must preserve the explicit pause.");
+            toggle.PerformClick();
+            Assert(toggle.Text == "Pause sharing" && Find<Label>(window, "ConnectionSummary").Text == "Disconnected",
+                "Resuming must wait for a real peer without claiming a connection.");
+            Find<Button>(window, "EnterOtherPcCode").PerformClick();
+            Assert(Find<CheckBox>(window, "AutoConnect").Visible && !Find<CheckBox>(window, "AutoConnect").Checked,
+                "The controller must retain its saved retry opt-out after automatic receiving.");
+        }
+
+        using MainWindow failed = new(new AppSettings { AutoConnect = false, MinimizeToTray = false }, _ => { },
+            listenerFactory: () => throw new SocketException((int)SocketError.AddressAlreadyInUse))
+        {
+            ShowInTaskbar = false, StartPosition = FormStartPosition.Manual, Location = new Point(-20000, -20000)
+        };
+        failed.Show();
+        Application.DoEvents();
+        Assert(Find<Label>(failed, "ConnectionSummary").Text == "Disconnected" &&
+            Find<Label>(failed, "ConnectionStatus").Text.StartsWith("Cannot start:", StringComparison.Ordinal) &&
+            Find<Button>(failed, "ToggleConnection").Text == "Resume sharing",
+            "A failed listener must remain disconnected, show the error and allow retry.");
     }
 
     private static void TestIncompletePairing()
@@ -87,7 +129,7 @@ internal static class StartupUiTests
                 Role = "Controller", Host = host, RemoteKey = key, MinimizeToTray = false
             }, _ => { }, _ => { });
             Assert(Find<RadioButton>(window, "ControllerRole").Enabled &&
-                Find<Label>(window, "ConnectionStatus").Text == "Not connected.",
+                Find<Label>(window, "ConnectionSummary").Text == "Disconnected",
                 "An incomplete saved pairing must remain editable without starting or reporting a connection error.");
             window.Close();
         }

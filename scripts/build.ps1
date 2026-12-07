@@ -19,13 +19,15 @@ if (-not $Version) {
 if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw 'Version must be MAJOR.MINOR.PATCH.' }
 if (-not $InnoCompiler) {
     $candidates = @(
+        "$env:ProgramFiles/Inno Setup 7/ISCC.exe",
+        "${env:ProgramFiles(x86)}/Inno Setup 7 (32-bit)/ISCC.exe",
         "${env:ProgramFiles(x86)}/Inno Setup 6/ISCC.exe",
         (Join-Path $repo '.tools/inno/ISCC.exe')
     )
     $InnoCompiler = $candidates | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
 }
 if (-not $InnoCompiler -or -not (Test-Path -LiteralPath $InnoCompiler -PathType Leaf)) {
-    throw 'Install Inno Setup 6, or pass -InnoCompiler with the path to ISCC.exe.'
+    throw 'Install Inno Setup 7 or 6, or pass -InnoCompiler with the path to ISCC.exe.'
 }
 $InnoCompiler = (Resolve-Path -LiteralPath $InnoCompiler).Path
 New-Item -ItemType Directory -Path $dist -Force | Out-Null

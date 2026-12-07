@@ -22,6 +22,9 @@ $tag = "v$Version"
 $assetName = "MouseWithOutBorders-$Version-Setup.exe"
 $downloadBase = "$packageUrl/releases/download/$tag/"
 $headers = @{ 'User-Agent' = 'MouseWithOutBorders-WinGet'; 'Accept' = 'application/vnd.github+json' }
+$assetHeaders = $headers.Clone()
+$assetHeaders['Accept'] = 'application/octet-stream'
+$assetBase = "https://api.github.com/repos/$repository/releases/assets"
 $release = Invoke-RestMethod -Uri "https://api.github.com/repos/$repository/releases/tags/$tag" -Headers $headers -TimeoutSec 60
 if ($release.draft -or $release.tag_name -cne $tag) { throw 'Expected a published release with the requested version tag.' }
 
@@ -40,7 +43,13 @@ New-Item -ItemType Directory -Path $temporary | Out-Null
 try {
     foreach ($asset in $selected) {
         $path = Join-Path $temporary $asset.name
-        Invoke-WebRequest -UseBasicParsing -Uri $asset.browser_download_url -Headers $headers -OutFile $path -TimeoutSec 60
+        try {
+            Invoke-WebRequest -UseBasicParsing -Uri $asset.browser_download_url -Headers $headers -OutFile $path -TimeoutSec 60
+        } catch {
+            $assetId = [long]$asset.id
+            if ($assetId -le 0) { throw 'Expected a positive GitHub release asset ID.' }
+            Invoke-WebRequest -UseBasicParsing -Uri "$assetBase/${assetId}?download=1" -Headers $assetHeaders -OutFile $path -TimeoutSec 120
+        }
         if ((Get-Item -LiteralPath $path).Length -ne $asset.size) { throw "Release asset size mismatch: $($asset.name)" }
         $hash = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()
         $digest = $asset.PSObject.Properties['digest']
@@ -53,6 +62,12 @@ try {
     $checksums = @(Get-Content -LiteralPath (Join-Path $temporary 'SHA256SUMS.txt') | Where-Object { $_ -match $pattern })
     if ($checksums.Count -ne 1 -or ($checksums[0] -split '\s+')[0] -ine $installerHash) {
         throw 'Installer SHA-256 does not match the published SHA256SUMS.txt.'
+    }
+
+    $transport = if ([version]$Version -ge [version]'0.1.19') {
+        'Mouse events, clipboard transfers and session messages are encrypted with TLS.'
+    } else {
+        'Mouse traffic is authenticated but unencrypted; clipboard payloads are encrypted.'
     }
 
     $versionYaml = @"
@@ -79,8 +94,8 @@ ShortDescription: Share a mouse and an optional clipboard between two Windows PC
 Description: |-
   Windows x64 preview for two PCs arranged to the left and right. Shares mouse
   input and an optional text/file clipboard, with local key remapping.
-  Requires active, unlocked sessions and a trusted private network. Mouse traffic
-  is authenticated but unencrypted; clipboard payloads are encrypted.
+  Requires active, unlocked sessions and a trusted private network.
+  $transport
 Tags:
 - mouse
 - clipboard

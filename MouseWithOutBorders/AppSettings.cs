@@ -11,6 +11,7 @@ internal sealed class AppSettings
     public string PairingKey { get; set; } = MousePeer.NewKey();
     public string RemoteKey { get; set; } = "";
     public string ExitEdge { get; set; } = "Right";
+    // Controls outgoing connections/retries only. Receivers listen automatically.
     public bool AutoConnect { get; set; } = true;
     public bool StartWithWindows { get; set; } = true;
     public bool MinimizeToTray { get; set; } = true;

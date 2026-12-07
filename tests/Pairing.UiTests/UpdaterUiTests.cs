@@ -39,7 +39,6 @@ internal static class UpdaterUiTests
             updater.Check = _ => Task.FromResult<AppRelease?>(Update);
             updater.Install = (_, _, _) => Task.FromException(new IOException("SHA-256 verification failed"));
             Find<RadioButton>(window, "ReceiverRole").Checked = true;
-            Find<Button>(window, "ToggleConnection").PerformClick();
             button.PerformClick();
             PumpUntil(() => button.Enabled);
             Assert(!window.IsDisposed && status.Text.Contains("SHA-256") && !Find<RadioButton>(window, "ReceiverRole").Enabled,

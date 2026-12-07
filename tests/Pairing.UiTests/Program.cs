@@ -63,7 +63,6 @@ internal static class Program
             throw new Exception("Returning to connect must preserve and focus the code when an IP is already entered.");
 
         receiver.Checked = true;
-        toggle.PerformClick();
         if (controller.Enabled || receiver.Enabled || !enterCode.Enabled)
             throw new Exception("An active receiver must still offer the enter-code action. Status: " +
                 Find<Label>(window, "ConnectionStatus").Text);
@@ -73,7 +72,6 @@ internal static class Program
             throw new Exception("Enter-code action must stop listening and switch to the connecting role.");
 
         receiver.Checked = true;
-        toggle.PerformClick();
         Find<CheckBox>(window, "MinimizeToTray").Checked = true;
         window.Close();
         if (window.IsDisposed || window.Visible)
@@ -93,7 +91,8 @@ internal static class Program
                 DateTime.UtcNow < activationDeadline);
             if (!window.Visible || window.WindowState != FormWindowState.Normal || window.IsDisposed)
                 throw new Exception("A second launch must restore the existing hidden/minimized/visible window.");
-            if (receiver.Enabled || toggle.Text != "Stop listening")
+            if (receiver.Enabled || toggle.Text != "Pause sharing" ||
+                Find<Label>(window, "ConnectionSummary").Text != "Disconnected")
                 throw new Exception("Reopening the window must preserve the active listener.");
         }
         window.Close();
@@ -262,6 +261,7 @@ internal static class Program
                 System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(window)!;
             ContextMenuStrip menu = tray.ContextMenuStrip!;
             menu.CreateControl();
+            menu.PerformLayout();
             menu.Size = menu.GetPreferredSize(Size.Empty);
             using Bitmap menuImage = new(menu.Width, menu.Height);
             menu.DrawToBitmap(menuImage, new Rectangle(Point.Empty, menu.Size));

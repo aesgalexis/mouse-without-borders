@@ -19,23 +19,24 @@ It works with pointing devices attached to either computer and requires no accou
 You need two Windows 10/11 x64 PCs on the same trusted private network.
 
 1. Download **Setup.exe** from the [latest release](https://github.com/aesgalexis/mouse-without-borders/releases/latest) and install it on both PCs. Installation does not require administrator rights. A portable ZIP is also available.
-2. On the first PC, select **Allow connection**, then **Start receiving**. Note its local IP address and pairing code beginning with **MWB3-**. Use **Copy code** to copy the full code.
+2. On the first PC, select **Allow connection**. MWB automatically waits for a connection. Note its local IP address and pairing code beginning with **MWB3-**. Use **Copy code** to copy the full code.
 3. On the second PC, select **Connect to other PC**. Enter the first PC's IP address and pairing code, choose the screen edge that leads to it, then select **Connect mouse**.
 4. Move a mouse or touchpad across the shared edge to control the other PC. Cross back to return, or use a pointing device attached to that PC to take control locally.
 
-MWB must be running on both PCs. Automatic connection starts the saved receiving
-or connecting role when MWB opens. If receiving is stopped, select **Start receiving**.
-The connecting PC can retry automatically until the other PC is available.
+MWB must be running on both PCs. The receiving PC automatically accepts connections
+when MWB opens. Until another PC connects and confirms mouse readiness, it shows
+**Disconnected** and waits. The connecting PC can retry automatically until the
+other PC is available. Select **Resume sharing** if you paused MWB.
 
 If Windows Firewall prompts you, allow MWB on private networks. The receiving PC must be reachable on TCP port **42187**. See the [installation guide](docs/INSTALLATION.md) for firewall setup, assisted installation and uninstall instructions.
 
 ## Everyday use
 
 - **Opening and closing:** closing the window keeps MWB running in the notification area by default. Open MWB again from its shortcut or double-click the tray icon to show the window. Choose **Exit** from the tray menu to quit.
-- **Connection status:** the tray icon stays gray while waiting, preparing or retrying. It turns blue when both PCs confirm that mouse sharing is ready.
+- **Connection status:** the window shows a separate connection heading and the tray menu shows the current status. Waiting for another PC means **Disconnected**. The tray icon stays gray while waiting, preparing or retrying, and turns blue when both PCs confirm that mouse sharing is ready.
 - **Tray icon visibility:** on Windows 11, **Always show tray icon** is enabled by default in the tray menu. MWB reapplies its own visibility preference at startup, after Explorer recreates the taskbar and every 30 seconds. Turn it off to let Windows manage visibility manually. MWB saves that choice across restarts and updates. Promotion uses an internal Windows preference and is best effort. On Windows 10, or if Windows keeps MWB in the hidden-icons menu, use **Notification icon settings...** or drag the icon to the visible part of the tray.
-- **Startup:** **Start with Windows** and automatic connection are enabled by default. In receiver mode, **Receive automatically when MWB opens** controls automatic listening. In controller mode, **Connect and reconnect automatically** controls automatic attempts. Preferences and pairing details are retained across updates.
-- **Connecting from the tray:** right-click the icon and select **Connect** to use the saved role and pairing. **Disconnect** is enabled during an active session. While MWB waits for the other PC, use **Stop listening** or **Cancel connection**. **Ctrl+Alt+F12** stops sharing even when the window is hidden, provided the shortcut is available in Windows.
+- **Startup:** **Start with Windows** is enabled by default. Receivers always start accepting connections when MWB opens. In controller mode, **Connect and reconnect automatically** controls automatic attempts and retains any existing opt-out. Preferences and pairing details are retained across updates.
+- **Sharing controls:** use **Pause sharing** to stop receiving or an active session, and **Resume sharing** to start again. A pause lasts for the current app session, including closing and reopening its window. The tray shows one relevant action: **Connect mouse**, **Cancel connection**, **Pause sharing** or **Resume sharing**. **Ctrl+Alt+F12** pauses sharing even when the window is hidden, provided the shortcut is available in Windows.
 - **Updates:** select **Check & install updates** from the main window or the tray icon's right-click menu to check GitHub Releases, including previews. The tray action opens the window to show progress and results. MWB verifies the download's SHA-256 checksum before installing and restarting. Updates are checked only on request. Updating a portable copy installs the per-user application rather than replacing the portable executable.
 
 ## Optional features
@@ -90,7 +91,7 @@ dotnet build MouseWithOutBorders/MouseWithOutBorders.csproj -c Release
 ```
 
 To build the self-contained executable, portable ZIP, installer and checksums,
-install [Inno Setup 6](https://jrsoftware.org/isinfo.php), then run:
+install [Inno Setup 7 or 6](https://jrsoftware.org/isinfo.php), then run:
 
 ```powershell
 ./scripts/build.ps1

@@ -215,15 +215,16 @@ internal static class TrayVisibilityUiTests
         ToolStripMenuItem cancel = TrayItem(tray, "TrayCancelConnection");
         Button toggle = Find<Button>(window, "ToggleConnection");
         Label status = Find<Label>(window, "ConnectionStatus");
+        Label summary = Find<Label>(window, "ConnectionSummary");
         Icon disconnected = tray.Icon!;
-        Assert(tray.Visible && tray.Text.EndsWith("Disconnected", StringComparison.Ordinal),
-            "The tray must report that MWB is disconnected at startup.");
-        Assert(connect.Text == "Connect" && connect.Enabled && disconnect.Text == "Disconnect" && !disconnect.Enabled && !cancel.Available,
-            "The idle tray menu must offer Connect and disable Disconnect.");
+        Assert(tray.Visible && tray.Text.Contains("Disconnected", StringComparison.Ordinal) && summary.Text == "Disconnected",
+            "An automatically listening receiver must report that no other PC is connected at startup.");
+        Assert(!connect.Available && !disconnect.Available && cancel.Available && cancel.Text == "Pause sharing" &&
+            TrayItem(tray, "TrayConnectionStatus").Text == "Disconnected — Waiting for other PC",
+            "The waiting tray menu must show its actual status and a single sharing action.");
         window.Close();
-        connect.PerformClick();
         Assert(!window.Visible && ReferenceEquals(tray.Icon, disconnected) && !connect.Enabled && !disconnect.Enabled &&
-            cancel.Available && cancel.Text == "Stop listening" && toggle.Text == "Stop listening" &&
+            cancel.Available && cancel.Text == "Pause sharing" && toggle.Text == "Pause sharing" &&
             tray.Text.EndsWith("Waiting for other PC", StringComparison.Ordinal),
             "Window and tray must show a waiting receiver without claiming a connection.");
 
@@ -240,12 +241,12 @@ internal static class TrayVisibilityUiTests
         {
             PumpUntil(() => tray.Text.EndsWith("Preparing mouse sharing", StringComparison.Ordinal));
             Assert(ReferenceEquals(tray.Icon, disconnected) && !disconnect.Enabled && cancel.Available &&
-                toggle.Text == "Stop listening" && !status.Text.StartsWith("Connected", StringComparison.Ordinal),
+                toggle.Text == "Pause sharing" && summary.Text == "Preparing..." && !status.Text.StartsWith("Connected", StringComparison.Ordinal),
                 "Authentication alone must not advertise a usable mouse connection.");
             Assert(peer.Queue(new MousePacket("layout", Data: 1)), "Could not send the peer's screen layout.");
             PumpUntil(() => tray.Text.EndsWith("Connected", StringComparison.Ordinal));
-            Assert(!connect.Enabled && disconnect.Enabled && !cancel.Available && !window.Visible && toggle.Text == "Disconnect" &&
-                status.Text.StartsWith("Connected", StringComparison.Ordinal),
+            Assert(!connect.Available && disconnect.Available && disconnect.Enabled && !cancel.Available && !window.Visible &&
+                toggle.Text == "Pause sharing" && summary.Text == "Connected" && status.Text.StartsWith("Connected", StringComparison.Ordinal),
                 "Confirmed mouse readiness must update both window and tray while the window is hidden.");
             using Bitmap gray = disconnected.ToBitmap();
             using Bitmap blue = tray.Icon!.ToBitmap();
@@ -268,9 +269,10 @@ internal static class TrayVisibilityUiTests
                 "Closing the window must retain the connected tray icon and its Disconnect action.");
         }
         PumpUntil(() => ReferenceEquals(tray.Icon, disconnected));
-        Assert(!connect.Enabled && !disconnect.Enabled && cancel.Available && toggle.Text == "Stop listening" &&
+        Assert(!connect.Enabled && !disconnect.Enabled && cancel.Available && toggle.Text == "Pause sharing" &&
+            summary.Text == "Disconnected" &&
             tray.Text.EndsWith("Waiting for other PC", StringComparison.Ordinal),
-            "Losing the peer must disable Disconnect and offer to stop the receiver that is still listening.");
+            "Losing the peer must restore Disconnected while automatically waiting for reconnection.");
         using (MousePeer peer = Connect())
         {
             PumpUntil(() => tray.Text.EndsWith("Preparing mouse sharing", StringComparison.Ordinal));
@@ -279,8 +281,9 @@ internal static class TrayVisibilityUiTests
             Assert(peer.Queue(new MousePacket("layout", Data: 1)), "Could not send the reconnecting peer's layout.");
             PumpUntil(() => tray.Text.EndsWith("Connected", StringComparison.Ordinal));
             disconnect.PerformClick();
-            Assert(tray.Visible && ReferenceEquals(tray.Icon, disconnected) && connect.Enabled && !disconnect.Enabled && !cancel.Available,
-                "Disconnect must stop sharing, restore Connect and turn the icon gray immediately.");
+            Assert(tray.Visible && ReferenceEquals(tray.Icon, disconnected) && connect.Enabled && connect.Available &&
+                connect.Text == "Resume sharing" && !disconnect.Available && !cancel.Available && summary.Text == "Paused",
+                "Pausing must stop sharing, offer only Resume sharing and turn the icon gray immediately.");
         }
         Console.WriteLine("PASS: window and tray stay disconnected until mouse readiness, follow peer loss and require fresh readiness on reconnect.");
     }
@@ -292,7 +295,6 @@ internal static class TrayVisibilityUiTests
             () => new TcpListener(IPAddress.Loopback, MousePeer.Port));
         NotifyIcon tray = GetTray(window);
         Icon disconnected = tray.Icon!;
-        TrayItem(tray, "TrayConnect").PerformClick();
         using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(12));
         Task<MousePeer> connecting = Task.Run(() => MousePeer.ConnectAsync(
             "127.0.0.1", MousePeer.ParseKey(settings.PairingKey), timeout.Token));
@@ -346,7 +348,7 @@ internal static class TrayVisibilityUiTests
                     "The receiver could not acknowledge the controller's layout.");
                 PumpUntil(() => tray.Text.EndsWith("Connected", StringComparison.Ordinal));
                 Assert(!reading.IsCompleted && TrayItem(tray, "TrayDisconnect").Enabled &&
-                    Find<Button>(window, "ToggleConnection").Text == "Disconnect" &&
+                    Find<Button>(window, "ToggleConnection").Text == "Pause sharing" &&
                     Find<Label>(window, "ConnectionStatus").Text.StartsWith("Connected", StringComparison.Ordinal),
                     "The receiver's confirmation must enable the same connected state in the controller window and tray.");
                 peer.Dispose();
@@ -381,7 +383,6 @@ internal static class TrayVisibilityUiTests
         using MainWindow window = Window(new() { AutoConnect = false }, _ => { }, () => TrayVisibilityResult.Applied,
             () => new TcpListener(IPAddress.Loopback, MousePeer.Port));
         NotifyIcon tray = GetTray(window);
-        TrayItem(tray, "TrayConnect").PerformClick();
         using TcpClient unfinished = new();
         unfinished.Connect(IPAddress.Loopback, MousePeer.Port);
         PumpUntil(() => unfinished.Available > 0);

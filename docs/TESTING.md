@@ -2,6 +2,19 @@
 
 This file distinguishes automated checks from hardware testing. Do not claim a feature works on two physical PCs until observed.
 
+## Version 0.1.25 automatic receiving and connection status
+
+Release compilation passed with zero warnings/errors. The complete isolated UI
+suite passed with automatic receiving enabled independently of the controller's
+saved retry preference. It covers disconnected startup without a peer, receiver
+startup failure, pause/resume, retaining a pause across window reopening,
+Ctrl+Alt+F12, readiness confirmation, peer loss and reconnection. Window and tray
+screenshots were inspected for both roles, including the separate connection
+heading and the tray's single relevant sharing action.
+
+These are local loopback and UI checks. This change has not been installed or
+tested on two physical PCs.
+
 ## Version 0.1.20 notification icon persistence (2026-11-06)
 
 The Windows 11 tray menu adds a saved, enabled-by-default **Keep icon visible
